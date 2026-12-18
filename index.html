@@ -53,14 +53,16 @@ footer{color:#718395;text-align:center;font-size:11px;padding:20px}
 <div class="tabs no-print"><button class="btn" id="hourMode">Roboczogodziny + części</button><button class="btn secondary" id="priceMode">Gotowy cennik</button></div>
 <div id="hourPane">
 <label>Robocizna – liczba godzin</label><input id="hours" type="number" min="0" step="0.25" value="1">
-<div class="grid"><div><label>Stawka netto (zł/h)</label><input id="rate" type="number" min="0" step="1"></div><div><label>Marża na częściach (%)</label><input id="margin" type="number" min="0" step="1"></div></div>
-<h3 style="margin-top:20px">Części i materiały</h3><div id="parts"></div>
-<button class="btn secondary no-print" id="addPart">＋ Dodaj część</button>
+<div class="grid"><div><label>Stawka netto (zł/h)</label><input id="rate" type="number" min="0" step="1"></div><div><label>Narzut na częściach (%)</label><input id="margin" type="number" min="0" step="1"></div></div>
+
 </div>
 <div id="pricePane" class="hidden">
 <label>Usługa z cennika</label><select id="serviceSelect"></select>
+<p style="color:var(--muted);font-size:12px;line-height:1.45;margin:6px 0">Wybierz cenę bazową robocizny/usługi. Poniżej dodaj olej, filtry, anody i pozostałe materiały — kalkulator doliczy je do sumy.</p>
 <div class="grid"><div><label>Cena usługi netto (zł)</label><input id="servicePrice" type="number" min="0" step="0.01"></div><div><label>Ilość</label><input id="serviceQty" type="number" min="1" step="1" value="1"></div></div>
 </div>
+<h3 style="margin-top:20px">Części i materiały</h3><div id="parts"></div>
+<button class="btn secondary no-print" id="addPart">＋ Dodaj część / materiał</button>
 <label>Uwagi do wyceny</label><textarea id="notes" placeholder="Zakres prac, dodatkowe informacje..."></textarea>
 <div class="total">
 <div class="totalrow"><span>Robocizna / usługi netto</span><strong id="laborTotal">0,00 zł</strong></div>
@@ -85,8 +87,9 @@ footer{color:#718395;text-align:center;font-size:11px;padding:20px}
 <label>Stawka VAT (%)</label><input id="settingVat" type="number" min="0" max="100" step="1">
 <button class="btn" id="saveSettings" style="width:100%;margin-top:14px">Zapisz ustawienia</button>
 </div>
-<div class="card"><h3>Edytowalny cennik usług</h3><div id="servicesList"></div>
-<label>Nazwa usługi</label><input id="newServiceName" placeholder="Np. Wymiana oleju silnikowego">
+<div class="card"><h3>Edytowalny cennik usług</h3><p style="color:var(--muted);font-size:12px;line-height:1.45">Ceny bazowe netto zgodne z przekazanym cennikiem. Materiały dodajesz osobno w każdej wycenie. Ceny możesz zmienić w dowolnym momencie.</p><div id="servicesList"></div>
+<label>Kategoria</label><select id="newServiceCategory"><option>Silniki zaburtowe 4T</option><option>Silniki zaburtowe 2T</option><option>Silniki stacjonarne</option><option>Skutery wodne</option><option>Łodzie</option><option>Inne</option></select>
+<label>Nazwa usługi</label><input id="newServiceName" placeholder="Np. Konserwacja zimowa">
 <label>Cena netto (zł)</label><input id="newServicePrice" type="number" min="0" step="0.01">
 <button class="btn secondary" id="addService" style="width:100%;margin-top:12px">＋ Dodaj usługę</button>
 </div>
@@ -95,9 +98,31 @@ footer{color:#718395;text-align:center;font-size:11px;padding:20px}
 <footer>DARK MARINE • Wersja startowa • Dane zapisują się na tym urządzeniu</footer>
 </main>
 <script>
-const KEY='darkmarine_v1';
-const defaults={rate:200,margin:20,vat:23,services:[{name:'Serwis olejowy silnika',price:0},{name:'Konserwacja zimowa',price:0},{name:'Wymiana wirnika pompy wody',price:0},{name:'Diagnostyka komputerowa',price:0},{name:'Serwis przekładni',price:0}],quotes:[]};
-let db=JSON.parse(localStorage.getItem(KEY)||'null')||structuredClone(defaults);
+const KEY='darkmarine_v2';
+const defaults={rate:200,margin:0,vat:23,services:[
+{name:'Silnik zaburtowy 1-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:317.07},
+{name:'Silnik zaburtowy 2-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:528.45},
+{name:'Silnik zaburtowy 3-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:1056.91},
+{name:'Silnik zaburtowy 4-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:1219.51},
+{name:'Silnik zaburtowy 6-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:1626.02},
+{name:'Silnik zaburtowy 8-cylindrowy 4T',category:'Silniki zaburtowe 4T',price:2276.00},
+{name:'Silnik zaburtowy 1-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:221.95},
+{name:'Silnik zaburtowy 2-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:369.92},
+{name:'Silnik zaburtowy 3-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:739.84},
+{name:'Silnik zaburtowy 4-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:853.66},
+{name:'Silnik zaburtowy 6-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:1138.21},
+{name:'Silnik zaburtowy 8-cylindrowy 2T (30% taniej)',category:'Silniki zaburtowe 2T',price:1593.20},
+{name:'Silnik stacjonarny 4-cylindrowy (3.0 l)',category:'Silniki stacjonarne',price:731.70},
+{name:'Silnik stacjonarny 6-cylindrowy (4.3/4.5 l)',category:'Silniki stacjonarne',price:894.30},
+{name:'Silnik stacjonarny V8 (5.0/5.7/6.2 l)',category:'Silniki stacjonarne',price:1138.21},
+{name:'Silnik stacjonarny BIG BLOCK V8 (7.4/8.1/8.2 l)',category:'Silniki stacjonarne',price:1300.81},
+{name:'Skuter wodny',category:'Skutery wodne',price:1300.00},
+{name:'Konserwacja zimowa',category:'Łodzie',price:0},
+{name:'Serwis olejowy',category:'Łodzie',price:0}
+],quotes:[]};
+const savedV2=JSON.parse(localStorage.getItem(KEY)||'null');
+const savedV1=JSON.parse(localStorage.getItem('darkmarine_v1')||'null');
+let db=savedV2|| (savedV1 ? {...structuredClone(defaults),...savedV1,services:[...defaults.services,...(savedV1.services||[])],quotes:savedV1.quotes||[]} : structuredClone(defaults));
 let mode='hours';
 const money=n=>(Number(n)||0).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const val=id=>Number(document.getElementById(id).value)||0;
@@ -107,13 +132,13 @@ function addPartRow(name='',cost=''){const d=document.createElement('div');d.cla
 function calculate(){
  let labor=0,parts=0;
  if(mode==='hours'){labor=val('hours')*val('rate');document.querySelectorAll('.partcost').forEach(x=>parts+=(Number(x.value)||0)*(1+val('margin')/100))}
- else{labor=val('servicePrice')*Math.max(1,val('serviceQty'));parts=0}
+ else{labor=val('servicePrice')*Math.max(1,val('serviceQty'));document.querySelectorAll('.partcost').forEach(x=>parts+=(Number(x.value)||0)*(1+val('margin')/100))}
  const net=labor+parts,vat=net*db.vat/100,gross=net+vat;
  [['laborTotal',labor],['partsTotal',parts],['netTotal',net],['vatTotal',vat],['grossTotal',gross]].forEach(([id,n])=>document.getElementById(id).textContent=money(n));
  return {labor,parts,net,vat,gross};
 }
-function renderServices(){const s=document.getElementById('serviceSelect');s.innerHTML='';db.services.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=x.name+' – '+money(x.price);s.appendChild(o)});renderServiceList();if(db.services.length){document.getElementById('servicePrice').value=db.services[0].price}}
-function renderServiceList(){const el=document.getElementById('servicesList');el.innerHTML='';db.services.forEach((s,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="grid"><div><b>${escapeHtml(s.name)}</b><small>Cena netto: ${money(s.price)}</small></div><div><button class="btn secondary" style="width:100%" data-del="${i}">Usuń</button></div></div>`;d.querySelector('button').onclick=()=>{db.services.splice(i,1);persist();renderServices()};el.appendChild(d)})}
+function renderServices(){const s=document.getElementById('serviceSelect');s.innerHTML='';db.services.forEach((x,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(x.category?x.category+' • ':'')+x.name+' – '+money(x.price);s.appendChild(o)});renderServiceList();if(db.services.length){document.getElementById('servicePrice').value=db.services[0].price}}
+function renderServiceList(){const el=document.getElementById('servicesList');el.innerHTML='';db.services.forEach((s,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="grid"><div><b>${escapeHtml(s.name)}</b><small>${escapeHtml(s.category||'Bez kategorii')} • Cena netto: ${money(s.price)}</small></div><div><button class="btn secondary" style="width:100%" data-del="${i}">Usuń</button></div></div>`;d.querySelector('button').onclick=()=>{db.services.splice(i,1);persist();renderServices()};el.appendChild(d)})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderHistory(){const h=document.getElementById('historyList'),c=document.getElementById('customersList');h.innerHTML='';c.innerHTML='';if(!db.quotes.length)h.innerHTML='<div class="empty">Nie zapisano jeszcze żadnych wycen.</div>';const seen=new Set();db.quotes.slice().reverse().forEach(q=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<b>${escapeHtml(q.customer||'Klient bez nazwy')} • ${money(q.gross)}</b><small>${escapeHtml(q.boat||'')} ${escapeHtml(q.engine||'')}<br>${q.date} • ${escapeHtml(q.mechanic||'')}</small><div class="btnrow no-print"><button class="btn secondary" data-print="${q.id}">PDF</button><button class="btn danger" data-delete="${q.id}">Usuń</button></div>`;d.querySelector('[data-print]').onclick=()=>{window.print()};d.querySelector('[data-delete]').onclick=()=>{db.quotes=db.quotes.filter(x=>x.id!==q.id);persist();renderHistory()};h.appendChild(d);const k=(q.customer||'').trim().toLowerCase();if(k&&!seen.has(k)){seen.add(k);const cd=document.createElement('div');cd.className='item';cd.innerHTML=`<b>${escapeHtml(q.customer)}</b><small>${escapeHtml(q.phone||'')}<br>${escapeHtml(q.boat||'')}</small>`;c.appendChild(cd)}});if(!seen.size)c.innerHTML='<div class="empty">Klienci pojawią się po zapisaniu wycen.</div>'}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));['calc','history','settings'].forEach(p=>document.getElementById('page-'+p).classList.toggle('hidden',p!==b.dataset.page));if(b.dataset.page==='history')renderHistory()});
@@ -123,7 +148,7 @@ document.getElementById('serviceSelect').onchange=()=>{document.getElementById('
 document.getElementById('addPart').onclick=()=>addPartRow();
 document.querySelectorAll('#page-calc input,#page-calc textarea,#servicePrice,#serviceQty').forEach(x=>x.addEventListener('input',calculate));
 document.getElementById('saveSettings').onclick=()=>{db.rate=val('settingRate');db.margin=val('settingMargin');db.vat=val('settingVat');persist();loadSettings();calculate();alert('Zapisano ustawienia.')};
-document.getElementById('addService').onclick=()=>{const name=document.getElementById('newServiceName').value.trim(),price=val('newServicePrice');if(!name)return alert('Wpisz nazwę usługi.');db.services.push({name,price});persist();document.getElementById('newServiceName').value='';document.getElementById('newServicePrice').value='';renderServices()};
+document.getElementById('addService').onclick=()=>{const name=document.getElementById('newServiceName').value.trim(),price=val('newServicePrice');if(!name)return alert('Wpisz nazwę usługi.');db.services.push({name,price,category:document.getElementById('newServiceCategory').value});persist();document.getElementById('newServiceName').value='';document.getElementById('newServicePrice').value='';renderServices()};
 document.getElementById('saveQuote').onclick=()=>{const t=calculate(),parts=[...document.querySelectorAll('#parts .lineitem')].map(x=>({name:x.querySelector('.partname').value,cost:Number(x.querySelector('.partcost').value)||0}));db.quotes.push({id:Date.now(),date:new Date().toLocaleString('pl-PL'),customer:document.getElementById('customer').value,phone:document.getElementById('phone').value,boat:document.getElementById('boat').value,engine:document.getElementById('engine').value,notes:document.getElementById('notes').value,mechanic:'',...t,parts});persist();alert('Wycena została zapisana na tym urządzeniu.');renderHistory()};
 document.getElementById('printQuote').onclick=()=>window.print();
 document.getElementById('clearData').onclick=()=>{if(confirm('Czy na pewno usunąć wszystkie wyceny i ustawienia?')){localStorage.removeItem(KEY);db=structuredClone(defaults);loadSettings();renderHistory();calculate();alert('Dane usunięte.')}};
