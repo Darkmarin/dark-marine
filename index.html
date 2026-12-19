@@ -32,7 +32,17 @@ footer{color:#718395;text-align:center;font-size:11px;padding:20px}
 </head>
 <body>
 <header><div class="brand"><div class="logo">⚓</div><div><h1>DARK MARINE</h1><small>SERVICE CALCULATOR</small></div></div></header>
-<main>
+<section id="authGate" style="max-width:520px;margin:24px auto;padding:16px">
+<div class="card">
+<h3>Logowanie – Dark Marine</h3>
+<p style="color:var(--muted);font-size:13px;line-height:1.5">Zaloguj się swoim adresem e-mail i hasłem. Dane wycen będą zapisywane na Twoim koncie.</p>
+<label>E-mail</label><input id="authEmail" type="email" autocomplete="username" placeholder="adres@email.com">
+<label>Hasło</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimum 8 znaków">
+<div class="btnrow"><button class="btn" id="loginBtn">Zaloguj</button><button class="btn secondary" id="registerBtn">Utwórz konto</button></div>
+<p id="authMessage" style="color:var(--muted);font-size:13px"></p>
+</div></section>
+<main id="appMain" class="hidden">
+<div class="card no-print" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span id="signedInAs" style="color:var(--muted);font-size:13px"></span><button class="btn secondary" id="logoutBtn">Wyloguj</button></div>
 <section class="hero"><h2>Kalkulator usług serwisowych</h2><p>Łodzie • Silniki zaburtowe i stacjonarne • Skutery wodne</p></section>
 <div class="nav no-print">
 <button class="active" data-page="calc">🧮 Kalkulator</button><button data-page="history">🗂 Wyceny</button><button data-page="settings">⚙️ Ustawienia</button>
@@ -99,11 +109,16 @@ footer{color:#718395;text-align:center;font-size:11px;padding:20px}
 <button class="btn secondary" id="addService" style="width:100%;margin-top:12px">＋ Dodaj usługę</button>
 </div>
 <div class="card"><h3>Katalog materiałów</h3><p style="color:var(--muted);font-size:12px;line-height:1.45">Materiały są zapamiętywane na tym urządzeniu. Ceny katalogowe są cenami netto.</p><div id="materialsList"></div><div class="grid"><div><label>Nazwa materiału</label><input id="newMaterialName" placeholder="Nazwa materiału"></div><div><label>Cena netto (zł)</label><input id="newMaterialPrice" type="number" min="0" step="0.01"></div></div><label>Kategoria</label><select id="newMaterialCategory"><option>Oleje i płyny</option><option>Filtry</option><option>Anody</option><option>Pompy i wirniki</option><option>Świece i zapłon</option><option>Uszczelnienia i gumy</option><option>Usługi dodatkowe</option><option>Inne</option></select><button class="btn secondary" id="addMaterial" style="width:100%;margin-top:12px">＋ Dodaj do katalogu</button></div>
-<div class="card"><h3>Dane i prywatność</h3><p style="color:var(--muted);font-size:13px;line-height:1.5">Ta wersja zapisuje dane lokalnie w tej przeglądarce na tym urządzeniu. Nie jest jeszcze połączona ze wspólną bazą pracowników.</p><button class="btn danger" id="clearData">Usuń wszystkie zapisane dane</button></div>
+<div class="card"><h3>Dane i prywatność</h3><p style="color:var(--muted);font-size:13px;line-height:1.5">Dane są zapisywane lokalnie i synchronizowane z prywatną bazą Supabase po zalogowaniu. Dostęp jest ograniczony do Twojego konta.</p><button class="btn danger" id="clearData">Usuń wszystkie zapisane dane</button></div>
 </section>
-<footer>DARK MARINE • Wersja startowa • Dane zapisują się na tym urządzeniu</footer>
+<footer>DARK MARINE • Prywatna aplikacja serwisowa • Synchronizacja z bazą</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL='https://ztkuhsvuqrjpqbnaeewp.supabase.co';
+const SUPABASE_KEY='sb_publishable_icZbjWkgX5arqpv4YXaIbA_TfzwqJu3';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser=null, cloudTimer=null, cloudReady=false;
 const KEY='darkmarine_v2';
 const defaults={rate:200,margin:0,vat:23,materials:[
 {name:'Olej silnika Quiksilver 25W40',category:'Oleje i płyny',price:370},
@@ -180,7 +195,12 @@ for(const item of defaults.services){if(!db.services.some(x=>x.name===item.name 
 let mode='hours';
 const money=n=>(Number(n)||0).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const val=id=>Number(document.getElementById(id).value)||0;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Nie udało się zapisać danych w pamięci iPhone’a. Nie zamykaj aplikacji.')}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Nie udało się zapisać danych w pamięci iPhone’a. Nie zamykaj aplikacji.')}if(currentUser&&cloudReady){clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloud,700)}}
+async function saveCloud(){if(!currentUser)return;const {error}=await supabaseClient.from('dark_marine_data').upsert({user_id:currentUser.id,data:db,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error){document.getElementById('authMessage').textContent='Błąd synchronizacji: '+error.message}else{document.getElementById('authMessage').textContent='Dane zsynchronizowane z chmurą.'}}
+async function enterApp(user){currentUser=user;document.getElementById('authGate').classList.add('hidden');document.getElementById('appMain').classList.remove('hidden');document.getElementById('signedInAs').textContent='Zalogowano: '+(user.email||'');document.getElementById('authMessage').textContent='Pobieranie danych…';const {data,error}=await supabaseClient.from('dark_marine_data').select('data').eq('user_id',user.id).maybeSingle();if(error){document.getElementById('authMessage').textContent='Nie udało się pobrać danych: '+error.message;return}if(data&&data.data){db={...cloneData(defaults),...data.data};localStorage.setItem(KEY,JSON.stringify(db))}else{await saveCloud()}cloudReady=true;loadSettings();renderHistory();document.getElementById('authMessage').textContent='Zalogowano i połączono z bazą.'}
+document.getElementById('loginBtn').onclick=async()=>{const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||!password){document.getElementById('authMessage').textContent='Wpisz e-mail i hasło.';return}document.getElementById('authMessage').textContent='Logowanie…';const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error){document.getElementById('authMessage').textContent=error.message;return}await enterApp(data.user)};
+document.getElementById('registerBtn').onclick=async()=>{const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||password.length<8){document.getElementById('authMessage').textContent='Wpisz e-mail i hasło (minimum 8 znaków).';return}document.getElementById('authMessage').textContent='Tworzenie konta…';const {data,error}=await supabaseClient.auth.signUp({email,password});if(error){document.getElementById('authMessage').textContent=error.message;return}if(data.session){await enterApp(data.user)}else{document.getElementById('authMessage').textContent='Konto utworzone. Sprawdź pocztę i potwierdź adres e-mail, a potem się zaloguj.'}};
+document.getElementById('logoutBtn').onclick=async()=>{await supabaseClient.auth.signOut();currentUser=null;cloudReady=false;document.getElementById('appMain').classList.add('hidden');document.getElementById('authGate').classList.remove('hidden');document.getElementById('authMessage').textContent='Wylogowano.'};
 function loadSettings(){document.getElementById('rate').value=db.rate;document.getElementById('margin').value=db.margin;document.getElementById('settingRate').value=db.rate;document.getElementById('settingMargin').value=db.margin;document.getElementById('settingVat').value=db.vat;renderServices();renderMaterials()}
 function addPartRow(name='',cost='',qty=1){const d=document.createElement('div');d.className='lineitem';d.innerHTML='<div><label>Materiał z katalogu</label><select class="partselect"><option value="">— wybierz materiał —</option></select><input class="partname" placeholder="Lub wpisz własną pozycję" style="margin-top:6px"></div><div><label>Ilość</label><input class="partqty" type="number" min="0.01" step="0.01" value="1"></div><div><label>Cena netto / szt.</label><input class="partcost" type="number" min="0" step="0.01" placeholder="0,00"></div><button class="remove no-print" aria-label="Usuń">×</button><div class="line-total">Wartość: <strong class="partline">0,00 zł</strong></div>';const sel=d.querySelector('.partselect');db.materials.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m.name+' • '+money(m.price);sel.appendChild(o)});d.querySelector('.partname').value=name;d.querySelector('.partcost').value=cost;d.querySelector('.partqty').value=qty;sel.onchange=()=>{const m=db.materials[Number(sel.value)];if(m){d.querySelector('.partname').value=m.name;d.querySelector('.partcost').value=m.price}calculate()};d.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculate));d.querySelector('.remove').onclick=()=>{d.remove();calculate()};document.getElementById('parts').appendChild(d);calculate()}
 function renderMaterials(){const el=document.getElementById('materialsList');if(!el)return;el.innerHTML='';db.materials.forEach((m,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="grid"><div><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.category||'Inne')} • ${money(m.price)} netto</small></div><div><button class="btn secondary" style="width:100%" data-mdel="${i}">Usuń</button></div></div>`;d.querySelector('button').onclick=()=>{db.materials.splice(i,1);persist();renderMaterials()};el.appendChild(d)})}
@@ -212,6 +232,7 @@ document.getElementById('printQuote').onclick=()=>{const t=calculate(),parts=[..
 document.getElementById('addMaterial').onclick=()=>{const name=document.getElementById('newMaterialName').value.trim(),price=val('newMaterialPrice');if(!name)return alert('Wpisz nazwę materiału.');db.materials.push({name,price,category:document.getElementById('newMaterialCategory').value});persist();document.getElementById('newMaterialName').value='';document.getElementById('newMaterialPrice').value='';renderMaterials();alert('Dodano materiał do katalogu.')};
 document.getElementById('clearData').onclick=()=>{if(confirm('Czy na pewno usunąć wszystkie wyceny i ustawienia?')){localStorage.removeItem(KEY);db=structuredClone(defaults);loadSettings();renderHistory();calculate();alert('Dane usunięte.')}};
 loadSettings();addPartRow();calculate();
+supabaseClient.auth.getSession().then(({data})=>{if(data.session)enterApp(data.session.user)});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
