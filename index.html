@@ -167,18 +167,20 @@ const defaults={rate:200,margin:0,vat:23,materials:[
 {name:'Sworzeń gimbala',category:'Części',price:1000},
 {name:'Wymiana sworznia gimbala',category:'Usługi dodatkowe',price:1500}
 ],quotes:[]};
-const savedV2=JSON.parse(localStorage.getItem(KEY)||'null');
-const savedV1=JSON.parse(localStorage.getItem('darkmarine_v1')||'null');
-let db=savedV2|| (savedV1 ? {...structuredClone(defaults),...savedV1,services:[...defaults.services,...(savedV1.services||[])],quotes:savedV1.quotes||[]} : structuredClone(defaults));
+function safeRead(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+function cloneData(value){return JSON.parse(JSON.stringify(value))}
+const savedV2=safeRead(KEY);
+const savedV1=safeRead('darkmarine_v1');
+let db=savedV2|| (savedV1 ? {...cloneData(defaults),...savedV1,services:[...defaults.services,...(savedV1.services||[])],quotes:savedV1.quotes||[]} : cloneData(defaults));
 if(!Array.isArray(db.materials)) db.materials=[];
 if(!Array.isArray(db.services)) db.services=[];
-for(const item of defaults.materials){if(!db.materials.some(x=>x.name===item.name)) db.materials.push(structuredClone(item))}
-for(const item of defaults.services){if(!db.services.some(x=>x.name===item.name && Number(x.price)===Number(item.price))) db.services.push(structuredClone(item))}
+for(const item of defaults.materials){if(!db.materials.some(x=>x.name===item.name)) db.materials.push(cloneData(item))}
+for(const item of defaults.services){if(!db.services.some(x=>x.name===item.name && Number(x.price)===Number(item.price))) db.services.push(cloneData(item))}
 
 let mode='hours';
 const money=n=>(Number(n)||0).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const val=id=>Number(document.getElementById(id).value)||0;
-function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Nie udało się zapisać danych w pamięci iPhone’a. Nie zamykaj aplikacji.')}}
 function loadSettings(){document.getElementById('rate').value=db.rate;document.getElementById('margin').value=db.margin;document.getElementById('settingRate').value=db.rate;document.getElementById('settingMargin').value=db.margin;document.getElementById('settingVat').value=db.vat;renderServices();renderMaterials()}
 function addPartRow(name='',cost='',qty=1){const d=document.createElement('div');d.className='lineitem';d.innerHTML='<div><label>Materiał z katalogu</label><select class="partselect"><option value="">— wybierz materiał —</option></select><input class="partname" placeholder="Lub wpisz własną pozycję" style="margin-top:6px"></div><div><label>Ilość</label><input class="partqty" type="number" min="0.01" step="0.01" value="1"></div><div><label>Cena netto / szt.</label><input class="partcost" type="number" min="0" step="0.01" placeholder="0,00"></div><button class="remove no-print" aria-label="Usuń">×</button><div class="line-total">Wartość: <strong class="partline">0,00 zł</strong></div>';const sel=d.querySelector('.partselect');db.materials.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m.name+' • '+money(m.price);sel.appendChild(o)});d.querySelector('.partname').value=name;d.querySelector('.partcost').value=cost;d.querySelector('.partqty').value=qty;sel.onchange=()=>{const m=db.materials[Number(sel.value)];if(m){d.querySelector('.partname').value=m.name;d.querySelector('.partcost').value=m.price}calculate()};d.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculate));d.querySelector('.remove').onclick=()=>{d.remove();calculate()};document.getElementById('parts').appendChild(d);calculate()}
 function renderMaterials(){const el=document.getElementById('materialsList');if(!el)return;el.innerHTML='';db.materials.forEach((m,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="grid"><div><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.category||'Inne')} • ${money(m.price)} netto</small></div><div><button class="btn secondary" style="width:100%" data-mdel="${i}">Usuń</button></div></div>`;d.querySelector('button').onclick=()=>{db.materials.splice(i,1);persist();renderMaterials()};el.appendChild(d)})}
